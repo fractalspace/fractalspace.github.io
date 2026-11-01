@@ -4,4 +4,4 @@ Static mirror of [bellevillejusticepeace.ca](https://bellevillejusticepeace.ca).
 
 ## Books by Ayham
 
-The site also features [Ayham's books](./books/): *We Plant Dreams in Torn Earth* and *Threads Through Rubble*. The page includes book descriptions, excerpts, ebook ordering links, and contact information. The books are available in English.
+Visit the [books page](https://fractalspace.github.io/books/) to explore Ayham's books: *We Plant Dreams in Torn Earth* and *Threads Through Rubble*. It includes book descriptions, excerpts, ebook ordering links, and contact information. The books are available in English.

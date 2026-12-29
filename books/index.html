@@ -392,6 +392,46 @@
 
     .book-card .button { min-height: 43px; padding: 9px 17px; }
 
+    .book-card { scroll-margin-top: 24px; }
+
+    .paid-note {
+      margin: 13px 0 0;
+      padding: 10px 12px;
+      color: #4f613f;
+      background: rgba(120, 139, 98, 0.12);
+      border-left: 3px solid var(--sage);
+      border-radius: 2px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .download-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 10px;
+    }
+
+    .download-link {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      padding: 8px 16px;
+      color: var(--soil);
+      background: var(--paper-dark);
+      border: 1px solid rgba(47, 37, 29, 0.14);
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .download-link:hover { background: var(--gold); border-color: var(--gold); }
+
+    .paid-note[hidden], .download-links[hidden] { display: none; }
+
     .closing {
       padding: 62px 0;
       color: var(--paper-light);
@@ -547,7 +587,7 @@
         </div>
 
         <div class="book-grid">
-          <article class="book-card">
+          <article class="book-card" id="book-dreams">
             <div class="book-cover">
               <img src="images/plant-dreams.png" alt="Cover of We Plant Dreams in Torn Earth">
             </div>
@@ -565,10 +605,15 @@
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
               <a class="button button-primary" href="https://square.link/u/GL1VQ7Og" data-i18n="buyOne">Pay with Square</a>
+              <p class="paid-note" id="paid-note-dreams" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
+              <div class="download-links" id="downloads-dreams" hidden>
+                <a class="download-link" href="files/we-plant-dreams.pdf" download data-i18n="downloadPdf">Download PDF</a>
+                <a class="download-link" href="files/we-plant-dreams.epub" download data-i18n="downloadEpub">Download EPUB</a>
+              </div>
             </div>
           </article>
 
-          <article class="book-card">
+          <article class="book-card" id="book-threads">
             <div class="book-cover">
               <img src="images/ThreadThroughRubble.png" alt="Cover of Threads Through Rubble">
             </div>
@@ -585,6 +630,11 @@
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
               <a class="button button-primary" href="https://square.link/u/SZH9eqgf" data-i18n="buyTwo">Pay with Square</a>
+              <p class="paid-note" id="paid-note-threads" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
+              <div class="download-links" id="downloads-threads" hidden>
+                <a class="download-link" href="files/threads-through-rubble.pdf" download data-i18n="downloadPdf">Download PDF</a>
+                <a class="download-link" href="files/threads-through-rubble.epub" download data-i18n="downloadEpub">Download EPUB</a>
+              </div>
             </div>
           </article>
         </div>
@@ -636,6 +686,9 @@
         priceNote: "per copy",
         buyOne: "Pay with Square",
         buyTwo: "Pay with Square",
+        paidNote: "Payment complete. Your download is ready:",
+        downloadPdf: "Download PDF",
+        downloadEpub: "Download EPUB",
         closingKicker: "A note to the reader",
         closingTitle: "Thank you for reading.",
         closingCopy: "For book orders and questions, please get in touch.",
@@ -667,6 +720,9 @@
         priceNote: "par exemplaire",
         buyOne: "Payer avec Square",
         buyTwo: "Payer avec Square",
+        paidNote: "Paiement effectué. Votre téléchargement est prêt :",
+        downloadPdf: "Télécharger le PDF",
+        downloadEpub: "Télécharger l'EPUB",
         closingKicker: "Un mot pour le lecteur",
         closingTitle: "Merci de votre lecture.",
         closingCopy: "Pour les commandes de livres ou des questions, n'hésitez pas à nous contacter.",
@@ -698,6 +754,9 @@
         priceNote: "للكتاب",
         buyOne: "الدفع عبر Square",
         buyTwo: "الدفع عبر Square",
+        paidNote: "تم الدفع. تنزيلك جاهز:",
+        downloadPdf: "تنزيل PDF",
+        downloadEpub: "تنزيل EPUB",
         closingKicker: "كلمة للقارئ",
         closingTitle: "شكرًا لقراءتكم.",
         closingCopy: "لطلب الكتب أو للاستفسار، يسعدنا تواصلكم معنا.",
@@ -709,6 +768,100 @@
         maintenanceText: "إذا لم تتلق طلبك خلال 24 ساعة، يرجى الاتصال بنا على"
       }
     };
+
+    const PAID_PARAMS = ["orderId", "transactionId", "checkoutId", "paymentId", "referenceId", "order_id", "payment_id"];
+    const PAID_BOOKS = ["dreams", "threads"];
+    const BOOK_ALIASES = {
+      dreams: ["dreams", "we-plant-dreams", "book-one", "one", "1"],
+      threads: ["threads", "threads-through-rubble", "book-two", "two", "2"]
+    };
+    const PAID_STORAGE_KEY = "ayham-books-paid";
+
+    function readPaidState() {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(PAID_STORAGE_KEY) || "{}");
+        return saved && typeof saved === "object" ? saved : {};
+      } catch (error) { return {}; }
+    }
+
+    function savePaidState(state) {
+      try { window.localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(state)); } catch (error) {}
+    }
+
+    function hasPaidFlag(params) {
+      const flag = (params.get("paid") || params.get("status") || "").toLowerCase();
+      return flag === "1" || flag === "true" || flag === "paid" || flag === "complete";
+    }
+
+    function booksFromParams(params) {
+      const raw = [params.get("book") || "", params.get("title") || ""].join(",").toLowerCase();
+      const found = [];
+      raw.split(",").forEach(function (value) {
+        const trimmed = value.trim();
+        if (!trimmed) return;
+        if (trimmed === "both" || trimmed === "all") {
+          PAID_BOOKS.forEach(function (id) { if (!found.includes(id)) found.push(id); });
+          return;
+        }
+        PAID_BOOKS.forEach(function (id) {
+          if (BOOK_ALIASES[id].includes(trimmed) && !found.includes(id)) found.push(id);
+        });
+      });
+      return found;
+    }
+
+    function booksFromHash() {
+      const hash = window.location.hash.toLowerCase();
+      const found = [];
+      if (/^#(paid|downloads?|thank-you)$/.test(hash)) return found;
+      PAID_BOOKS.forEach(function (id) {
+        if (hash.indexOf("#downloads-" + id) === 0 || hash.indexOf("#book-" + id) === 0) found.push(id);
+      });
+      return found;
+    }
+
+    function showDownloads(books, scrollToCard) {
+      books.forEach(function (id) {
+        const note = document.getElementById("paid-note-" + id);
+        const downloads = document.getElementById("downloads-" + id);
+        if (note) note.hidden = false;
+        if (downloads) downloads.hidden = false;
+      });
+      if (scrollToCard) {
+        const card = books.length === 1 ? document.getElementById("book-" + books[0]) : null;
+        const target = card || document.getElementById("books");
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: "start" });
+      }
+    }
+
+    function unlockedBooks() {
+      const state = readPaidState();
+      return PAID_BOOKS.filter(function (id) { return Boolean(state[id]); });
+    }
+
+    function revealDownloads() {
+      const params = new URLSearchParams(window.location.search);
+      const squareReturn = PAID_PARAMS.some(function (key) { return Boolean(params.get(key)); });
+      const paidReturn = hasPaidFlag(params) || squareReturn;
+      const state = readPaidState();
+      let justUnlocked = [];
+      if (paidReturn) {
+        const picked = booksFromParams(params);
+        const hashBooks = booksFromHash();
+        const targets = picked.length ? picked : (hashBooks.length ? hashBooks : PAID_BOOKS);
+        targets.forEach(function (id) { if (!state[id]) justUnlocked.push(id); state[id] = true; });
+        savePaidState(state);
+      }
+      const unlocked = unlockedBooks();
+      showDownloads(unlocked, paidReturn && unlocked.length > 0);
+      return justUnlocked;
+    }
+
+    revealDownloads();
+    window.addEventListener("pageshow", function () { showDownloads(unlockedBooks(), false); });
+    window.addEventListener("storage", function (event) {
+      if (event.key === PAID_STORAGE_KEY) showDownloads(unlockedBooks(), false);
+    });
 
     function applyLanguage(language) {
       const copy = translations[language];

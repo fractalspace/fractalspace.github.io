@@ -432,6 +432,23 @@
 
     .paid-note[hidden], .download-links[hidden] { display: none; }
 
+    .test-badge {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 50;
+      padding: 8px 14px;
+      color: #fff8e6;
+      background: #9a3412;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .test-badge[hidden] { display: none; }
+
     .closing {
       padding: 62px 0;
       color: var(--paper-light);
@@ -539,6 +556,7 @@
   </style>
 </head>
 <body>
+  <div class="test-badge" id="test-mode-badge" role="status" hidden>Sandbox test mode — no real charge</div>
   <header class="hero" id="top">
     <div class="wrap">
       <nav class="site-header" aria-label="Main navigation">
@@ -604,7 +622,7 @@
               <div class="maintenance-notice">
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
-              <a class="button button-primary" href="https://square.link/u/GL1VQ7Og" data-i18n="buyOne">Pay with Square</a>
+              <a class="button button-primary" href="https://square.link/u/GL1VQ7Og" data-sandbox-href="https://sandbox.square.link/u/eINv3OzD" data-i18n="buyOne">Pay with Square</a>
               <p class="paid-note" id="paid-note-dreams" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-dreams" hidden>
                 <a class="download-link" href="files/we-plant-dreams.pdf" download data-i18n="downloadPdf">Download PDF</a>
@@ -629,7 +647,7 @@
               <div class="maintenance-notice">
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
-              <a class="button button-primary" href="https://square.link/u/SZH9eqgf" data-i18n="buyTwo">Pay with Square</a>
+              <a class="button button-primary" href="https://square.link/u/SZH9eqgf" data-sandbox-href="https://sandbox.square.link/u/mMywXSnP" data-i18n="buyTwo">Pay with Square</a>
               <p class="paid-note" id="paid-note-threads" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-threads" hidden>
                 <a class="download-link" href="files/threads-through-rubble.pdf" download data-i18n="downloadPdf">Download PDF</a>
@@ -839,6 +857,21 @@
       return PAID_BOOKS.filter(function (id) { return Boolean(state[id]); });
     }
 
+    function isTestMode(params) {
+      const flag = (params.get("test") || "").toLowerCase();
+      return flag === "1" || flag === "true" || flag === "sandbox";
+    }
+
+    function applyTestMode() {
+      const params = new URLSearchParams(window.location.search);
+      if (!isTestMode(params)) return;
+      document.querySelectorAll("[data-sandbox-href]").forEach(function (button) {
+        button.href = button.getAttribute("data-sandbox-href");
+      });
+      const badge = document.getElementById("test-mode-badge");
+      if (badge) badge.hidden = false;
+    }
+
     function revealDownloads() {
       const params = new URLSearchParams(window.location.search);
       const squareReturn = PAID_PARAMS.some(function (key) { return Boolean(params.get(key)); });
@@ -857,6 +890,7 @@
       return justUnlocked;
     }
 
+    applyTestMode();
     revealDownloads();
     window.addEventListener("pageshow", function () { showDownloads(unlockedBooks(), false); });
     window.addEventListener("storage", function (event) {

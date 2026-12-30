@@ -789,6 +789,7 @@
 
     const VERIFY_URL = "https://books-fulfillment.fractalspace.workers.dev/api/verify";
     const FILE_URL = "https://books-fulfillment.fractalspace.workers.dev/api/file";
+    const TICKET_URL = "https://books-fulfillment.fractalspace.workers.dev/api/ticket";
     const PAID_BOOKS = ["dreams", "threads"];
     const BOOK_ALIASES = {
       dreams: ["dreams", "we-plant-dreams", "book-one", "one", "1"],
@@ -851,8 +852,22 @@
       return found;
     }
 
-    function downloadHref(bookId, format, token) {
-      return FILE_URL + "?book=" + encodeURIComponent(bookId) + "&format=" + encodeURIComponent(format) + "&token=" + encodeURIComponent(token);
+    function downloadHref(bookId, format, ticket) {
+      return FILE_URL + "?book=" + encodeURIComponent(bookId) + "&format=" + encodeURIComponent(format) + "&ticket=" + encodeURIComponent(ticket);
+    }
+
+    function requestDownloadUrl(bookId, format, token) {
+      return fetch(TICKET_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: token, book: bookId, format: format })
+      }).then(function (response) {
+        if (!response.ok) throw new Error("ticket failed");
+        return response.json();
+      }).then(function (result) {
+        if (!result || !result.url) throw new Error("ticket failed");
+        return result.url;
+      });
     }
 
     function applyDownloadLinks(access) {
@@ -860,11 +875,34 @@
         ["pdf", "epub"].forEach(function (format) {
           const link = document.getElementById("download-" + format + "-" + id);
           if (!link) return;
-          if (access[id] && access[id].token) link.href = downloadHref(id, format, access[id].token);
-          else link.removeAttribute("href");
+          if (access[id] && access[id].token) {
+            link.href = "#";
+            link.dataset.downloadBook = id;
+            link.dataset.downloadFormat = format;
+          } else {
+            link.removeAttribute("href");
+          }
         });
       });
     }
+
+    document.addEventListener("click", function (event) {
+      const target = event.target;
+      const link = target && target.closest ? target.closest("a[data-download-book]") : null;
+      if (!link) return;
+      event.preventDefault();
+      const bookId = link.dataset.downloadBook;
+      const format = link.dataset.downloadFormat;
+      const access = readAccess();
+      const token = access[bookId] && access[bookId].token;
+      if (!token || link.dataset.busy === "1") return;
+      link.dataset.busy = "1";
+      requestDownloadUrl(bookId, format, token).then(function (url) {
+        window.location.href = url;
+      }).catch(function () {}).then(function () {
+        delete link.dataset.busy;
+      });
+    });
 
     function showDownloads(books, scrollToCard) {
       const access = readAccess();

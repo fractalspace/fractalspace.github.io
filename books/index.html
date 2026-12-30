@@ -625,8 +625,8 @@
               <a class="button button-primary" href="https://square.link/u/GL1VQ7Og" data-sandbox-href="https://sandbox.square.link/u/eINv3OzD" data-i18n="buyOne">Pay with Square</a>
               <p class="paid-note" id="paid-note-dreams" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-dreams" hidden>
-                <a class="download-link" href="files/we-plant-dreams.pdf" download data-i18n="downloadPdf">Download PDF</a>
-                <a class="download-link" href="files/we-plant-dreams.epub" download data-i18n="downloadEpub">Download EPUB</a>
+                <a class="download-link" id="download-pdf-dreams" download data-i18n="downloadPdf">Download PDF</a>
+                <a class="download-link" id="download-epub-dreams" download data-i18n="downloadEpub">Download EPUB</a>
               </div>
             </div>
           </article>
@@ -650,8 +650,8 @@
               <a class="button button-primary" href="https://square.link/u/SZH9eqgf" data-sandbox-href="https://sandbox.square.link/u/mMywXSnP" data-i18n="buyTwo">Pay with Square</a>
               <p class="paid-note" id="paid-note-threads" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-threads" hidden>
-                <a class="download-link" href="files/threads-through-rubble.pdf" download data-i18n="downloadPdf">Download PDF</a>
-                <a class="download-link" href="files/threads-through-rubble.epub" download data-i18n="downloadEpub">Download EPUB</a>
+                <a class="download-link" id="download-pdf-threads" download data-i18n="downloadPdf">Download PDF</a>
+                <a class="download-link" id="download-epub-threads" download data-i18n="downloadEpub">Download EPUB</a>
               </div>
             </div>
           </article>
@@ -787,28 +787,41 @@
       }
     };
 
-    const PAID_PARAMS = ["orderId", "transactionId", "checkoutId", "paymentId", "referenceId", "order_id", "payment_id"];
+    const VERIFY_URL = "https://books-fulfillment.fractalspace.workers.dev/api/verify";
+    const FILE_URL = "https://books-fulfillment.fractalspace.workers.dev/api/file";
     const PAID_BOOKS = ["dreams", "threads"];
     const BOOK_ALIASES = {
       dreams: ["dreams", "we-plant-dreams", "book-one", "one", "1"],
       threads: ["threads", "threads-through-rubble", "book-two", "two", "2"]
     };
-    const PAID_STORAGE_KEY = "ayham-books-paid";
+    const ACCESS_STORAGE_KEY = "ayham-books-access";
+    const ID_KEYS = {
+      orderId: ["orderId", "orderid", "order_id"],
+      transactionId: ["transactionId", "transactionid", "transaction_id", "paymentId", "paymentid", "payment_id", "checkoutId", "checkoutid", "checkout_id", "referenceId", "referenceid", "reference_id"]
+    };
 
-    function readPaidState() {
+    function readAccess() {
       try {
-        const saved = JSON.parse(window.localStorage.getItem(PAID_STORAGE_KEY) || "{}");
-        return saved && typeof saved === "object" ? saved : {};
+        const saved = JSON.parse(window.localStorage.getItem(ACCESS_STORAGE_KEY) || "{}");
+        if (!saved || typeof saved !== "object") return {};
+        const now = Math.floor(Date.now() / 1000);
+        Object.keys(saved).forEach(function (id) {
+          if (!saved[id] || !saved[id].token || (saved[id].expiresAt && saved[id].expiresAt <= now)) delete saved[id];
+        });
+        return saved;
       } catch (error) { return {}; }
     }
 
-    function savePaidState(state) {
-      try { window.localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(state)); } catch (error) {}
+    function saveAccess(access) {
+      try { window.localStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify(access)); } catch (error) {}
     }
 
-    function hasPaidFlag(params) {
-      const flag = (params.get("paid") || params.get("status") || "").toLowerCase();
-      return flag === "1" || flag === "true" || flag === "paid" || flag === "complete";
+    function firstParam(params, keys) {
+      for (let i = 0; i < keys.length; i++) {
+        const value = params.get(keys[i]);
+        if (value) return value.trim();
+      }
+      return "";
     }
 
     function booksFromParams(params) {
@@ -838,12 +851,30 @@
       return found;
     }
 
+    function downloadHref(bookId, format, token) {
+      return FILE_URL + "?book=" + encodeURIComponent(bookId) + "&format=" + encodeURIComponent(format) + "&token=" + encodeURIComponent(token);
+    }
+
+    function applyDownloadLinks(access) {
+      PAID_BOOKS.forEach(function (id) {
+        ["pdf", "epub"].forEach(function (format) {
+          const link = document.getElementById("download-" + format + "-" + id);
+          if (!link) return;
+          if (access[id] && access[id].token) link.href = downloadHref(id, format, access[id].token);
+          else link.removeAttribute("href");
+        });
+      });
+    }
+
     function showDownloads(books, scrollToCard) {
-      books.forEach(function (id) {
+      const access = readAccess();
+      applyDownloadLinks(access);
+      PAID_BOOKS.forEach(function (id) {
+        const unlocked = books.indexOf(id) !== -1 && Boolean(access[id] && access[id].token);
         const note = document.getElementById("paid-note-" + id);
         const downloads = document.getElementById("downloads-" + id);
-        if (note) note.hidden = false;
-        if (downloads) downloads.hidden = false;
+        if (note) note.hidden = !unlocked;
+        if (downloads) downloads.hidden = !unlocked;
       });
       if (scrollToCard) {
         const card = books.length === 1 ? document.getElementById("book-" + books[0]) : null;
@@ -853,8 +884,8 @@
     }
 
     function unlockedBooks() {
-      const state = readPaidState();
-      return PAID_BOOKS.filter(function (id) { return Boolean(state[id]); });
+      const access = readAccess();
+      return PAID_BOOKS.filter(function (id) { return Boolean(access[id] && access[id].token); });
     }
 
     function isTestMode(params) {
@@ -872,29 +903,52 @@
       if (badge) badge.hidden = false;
     }
 
+    function verifyPayment(bookId, orderId, transactionId, testMode) {
+      return fetch(VERIFY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ book: bookId, orderId: orderId, transactionId: transactionId, test: testMode })
+      }).then(function (response) {
+        if (!response.ok) throw new Error("verification failed");
+        return response.json();
+      }).then(function (result) {
+        if (!result || !result.ok || !result.token) throw new Error("verification failed");
+        return result;
+      });
+    }
+
     function revealDownloads() {
       const params = new URLSearchParams(window.location.search);
-      const squareReturn = PAID_PARAMS.some(function (key) { return Boolean(params.get(key)); });
-      const paidReturn = hasPaidFlag(params) || squareReturn;
-      const state = readPaidState();
-      let justUnlocked = [];
-      if (paidReturn) {
-        const picked = booksFromParams(params);
-        const hashBooks = booksFromHash();
-        const targets = picked.length ? picked : (hashBooks.length ? hashBooks : PAID_BOOKS);
-        targets.forEach(function (id) { if (!state[id]) justUnlocked.push(id); state[id] = true; });
-        savePaidState(state);
+      const orderId = firstParam(params, ID_KEYS.orderId);
+      const transactionId = firstParam(params, ID_KEYS.transactionId);
+      if (!orderId && !transactionId) {
+        showDownloads(unlockedBooks(), false);
+        return;
       }
-      const unlocked = unlockedBooks();
-      showDownloads(unlocked, paidReturn && unlocked.length > 0);
-      return justUnlocked;
+      const picked = booksFromParams(params);
+      const hashBooks = booksFromHash();
+      const targets = picked.length ? picked : (hashBooks.length ? hashBooks : PAID_BOOKS);
+      const testMode = isTestMode(params);
+      const access = readAccess();
+      const requests = targets.map(function (id) {
+        return verifyPayment(id, orderId, transactionId, testMode).then(function (result) {
+          (result.books || [id]).forEach(function (bookId) {
+            access[bookId] = { token: result.token, expiresAt: result.expiresAt || 0 };
+          });
+        }).catch(function () {});
+      });
+      Promise.all(requests).then(function () {
+        saveAccess(access);
+        const unlocked = unlockedBooks();
+        showDownloads(unlocked, unlocked.length > 0);
+      });
     }
 
     applyTestMode();
     revealDownloads();
     window.addEventListener("pageshow", function () { showDownloads(unlockedBooks(), false); });
     window.addEventListener("storage", function (event) {
-      if (event.key === PAID_STORAGE_KEY) showDownloads(unlockedBooks(), false);
+      if (event.key === ACCESS_STORAGE_KEY) showDownloads(unlockedBooks(), false);
     });
 
     function applyLanguage(language) {

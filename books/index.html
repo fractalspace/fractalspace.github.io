@@ -941,11 +941,11 @@
       if (badge) badge.hidden = false;
     }
 
-    function verifyPayment(bookId, orderId, transactionId, ref, testMode) {
+    function verifyPayment(bookId, orderId, transactionId, ref, testMode, sessionToken) {
       return fetch(VERIFY_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ book: bookId, orderId: orderId, transactionId: transactionId, ref: ref, test: testMode })
+        body: JSON.stringify({ book: bookId, orderId: orderId, transactionId: transactionId, ref: ref, test: testMode, sessionToken: sessionToken || "" })
       }).then(function (response) {
         if (!response.ok) throw new Error("verification failed");
         return response.json();
@@ -970,7 +970,8 @@
       const testMode = isTestMode(params);
       const access = readAccess();
       const requests = targets.map(function (id) {
-        return verifyPayment(id, orderId, transactionId, ref, testMode).then(function (result) {
+        const existingToken = access[id] && access[id].token;
+        return verifyPayment(id, orderId, transactionId, ref, testMode, existingToken).then(function (result) {
           (result.books || [id]).forEach(function (bookId) {
             access[bookId] = { token: result.token, expiresAt: result.expiresAt || 0 };
           });

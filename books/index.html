@@ -622,7 +622,7 @@
               <div class="maintenance-notice">
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
-              <a class="button button-primary" href="https://square.link/u/GL1VQ7Og" data-sandbox-href="https://sandbox.square.link/u/eINv3OzD" data-i18n="buyOne">Pay with Square</a>
+              <a class="button button-primary" href="https://books-fulfillment.fractalspace.workers.dev/buy?book=dreams" data-sandbox-href="https://books-fulfillment.fractalspace.workers.dev/buy?book=dreams&test=1" data-i18n="buyOne">Pay with Square</a>
               <p class="paid-note" id="paid-note-dreams" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-dreams" hidden>
                 <a class="download-link" id="download-pdf-dreams" download data-i18n="downloadPdf">Download PDF</a>
@@ -647,7 +647,7 @@
               <div class="maintenance-notice">
                 <p style="margin:0;"><span data-i18n="maintenanceText">If you have not received your order within 24 hours, please contact us at</span> <a href="mailto:bellevillejusticepeace@gmail.com">bellevillejusticepeace@gmail.com</a></p>
               </div>
-              <a class="button button-primary" href="https://square.link/u/SZH9eqgf" data-sandbox-href="https://sandbox.square.link/u/mMywXSnP" data-i18n="buyTwo">Pay with Square</a>
+              <a class="button button-primary" href="https://books-fulfillment.fractalspace.workers.dev/buy?book=threads" data-sandbox-href="https://books-fulfillment.fractalspace.workers.dev/buy?book=threads&test=1" data-i18n="buyTwo">Pay with Square</a>
               <p class="paid-note" id="paid-note-threads" role="status" aria-live="polite" hidden data-i18n="paidNote">Payment complete. Your download is ready:</p>
               <div class="download-links" id="downloads-threads" hidden>
                 <a class="download-link" id="download-pdf-threads" download data-i18n="downloadPdf">Download PDF</a>
@@ -903,11 +903,11 @@
       if (badge) badge.hidden = false;
     }
 
-    function verifyPayment(bookId, orderId, transactionId, testMode) {
+    function verifyPayment(bookId, orderId, transactionId, ref, testMode) {
       return fetch(VERIFY_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ book: bookId, orderId: orderId, transactionId: transactionId, test: testMode })
+        body: JSON.stringify({ book: bookId, orderId: orderId, transactionId: transactionId, ref: ref, test: testMode })
       }).then(function (response) {
         if (!response.ok) throw new Error("verification failed");
         return response.json();
@@ -921,7 +921,8 @@
       const params = new URLSearchParams(window.location.search);
       const orderId = firstParam(params, ID_KEYS.orderId);
       const transactionId = firstParam(params, ID_KEYS.transactionId);
-      if (!orderId && !transactionId) {
+      const ref = firstParam(params, ["ref"]);
+      if (!orderId && !transactionId && !ref) {
         showDownloads(unlockedBooks(), false);
         return;
       }
@@ -931,7 +932,7 @@
       const testMode = isTestMode(params);
       const access = readAccess();
       const requests = targets.map(function (id) {
-        return verifyPayment(id, orderId, transactionId, testMode).then(function (result) {
+        return verifyPayment(id, orderId, transactionId, ref, testMode).then(function (result) {
           (result.books || [id]).forEach(function (bookId) {
             access[bookId] = { token: result.token, expiresAt: result.expiresAt || 0 };
           });
